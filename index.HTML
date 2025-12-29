@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>ذراع التدريب – منصة مبدع (جميع المواد)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- مكتبة قراءة DOCX (نصي) -->
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+
+  <!-- مكتبة قراءة PDF (نصي – ليس OCR للصور) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      sans-serif;
+    }
+
+    /* إبقاء الخيارات في سطر واحد قدر الإمكان */
+    #answers-container span.answer-part {
+      white-space: nowrap;
+      margin-inline-end: 1.5rem;
+    }
+
+    @media (max-width: 640px) {
+      #answers-container span.answer-part {
+        display: inline-block;
+        margin-bottom: 0.25rem;
+      }
+    }
+
+    .mode-btn-active {
+      background-color: rgb(16 185 129);
+      color: white;
+    }
+    .mode-btn-inactive {
+      background-color: white;
+      color: rgb(30 64 175);
+      border: 1px solid rgb(191 219 254);
+    }
+
+    .chapter-btn {
+      border-radius: 9999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.875rem;
+    }
+    .chapter-btn-active {
+      background-color: rgb(16 185 129);
+      color: white;
+    }
+    .chapter-btn-inactive {
+      background-color: white;
+      color: rgb(15 23 42);
+      border: 1px solid rgb(203 213 225);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+<div class="w-full max-w-5xl">
+  <!-- الهيدر -->
+  <header class="mb-4 text-center">
+    <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800">
+      ذراع التدريب – منصة مبدع
+    </h1>
+    <p class="text-slate-500 mt-1 text-sm md:text-base">
+      ارفع ملف الأسئلة لأي مادة، واختر وضع التدريب أو الاختبار، وسيقوم مبدع بتحويلها إلى تدريب تفاعلي.
+    </p>
+  </header>
+
+  <!-- لوحة إعدادات المعلم -->
+  <section class="mb-4 bg-white rounded-2xl shadow-md border border-slate-200 p-4 md:p-6">
+    <h2 class="text-lg md:text-xl font-bold text-slate-800 mb-3 flex items-center justify-between">
+      إعدادات المعلم
+      <span class="text-xs md:text-sm font-normal text-slate-400">
+        مخصص لجميع المواد (علوم، رياضيات، كيمياء، لغتي، …)
+      </span>
+    </h2>
+
+    <!-- صف: تحميل ملف + معلومات سريعة -->
+    <div class="flex flex-col md:flex-row gap-3 items-start md:items-center mb-4">
+      <div>
+        <!-- input مخفي -->
+        <input id="file-input" type="file" accept=".txt,.docx,.pdf" class="hidden" />
+
+        <!-- زر التحميل (يفتح الـ input مباشرة) -->
+        <button
+          id="upload-btn"
+          type="button"
+          onclick="document.getElementById('file-input').click()"
+          class="px-4 py-2 rounded-xl bg-blue-700 text-white text-sm md:text-base font-semibold hover:bg-blue-800 transition"
+        >
+          📄 رفع ملف الأسئلة (TXT / DOCX / PDF)
+        </button>
+
+        <p id="file-info" class="text-xs md:text-sm text-slate-500 mt-1">
+          <strong>تنسيق مقترح للملف النصي الذي ترفعه:</strong><br/>
+          • سطر للسؤال، ثم سطر لكل فقرة إجابة، ثم سطر فارغ يفصل بين الأسئلة.<br/>
+          • ضع علامة <code>*</code> أو <code>**</code> أو ✔ أو كلمة (صح) في الفقرة الصحيحة.<br/>
+          مثال:<br/>
+          1- ما المقصود بعلم الآثار؟<br/>
+          أ) دراسة الكواكب والنجوم<br/>
+          ب) دراسة الأدوات وما خلفته حضارات الإنسان **<br/>
+          ج) دراسة النباتات<br/>
+          د) دراسة الأحياء الدقيقة<br/>
+        </p>
+      </div>
+
+      <div class="flex-1 text-xs md:text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+        ✔ يدعم اختيار من متعدد، و (صح / خطأ).<br/>
+        ✔ يقبل ملفات TXT مباشرة، و DOCX و PDF التي تحتوي على نص (ليس صور فقط).<br/>
+        ⚠ إذا كان الـ PDF مصوَّر (صور) ستحتاج لتحويله إلى نص باستخدام برنامج OCR ثم رفع النص.
+      </div>
+    </div>
+
+    <!-- اختيار الوضع + الأبواب + بدء -->
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-col md:flex-row gap-3 md:items-end">
+        <!-- وضع التدريب / الاختبار -->
+        <div class="flex flex-col gap-1">
+          <label class="text-xs md:text-sm text-slate-600 font-semibold">
+            وضع الاستخدام
+          </label>
+          <div class="flex gap-2">
+            <button id="mode-training" class="px-4 py-2 rounded-xl text-sm md:text-base mode-btn-active">
+              🧠 تدريب (تصحيح فوري)
+            </button>
+            <button id="mode-exam" class="px-4 py-2 rounded-xl text-sm md:text-base mode-btn-inactive">
+              📝 اختبار (بدون تصحيح فوري)
+            </button>
+          </div>
+        </div>
+
+        <!-- زر البدء -->
+        <div class="flex flex-col gap-1 md:ml-auto">
+          <button id="start-btn"
+                  class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm md:text-base font-semibold hover:bg-emerald-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled>
+            ▶ بدء التدريب / الاختبار
+          </button>
+          <span id="questions-count"
+                class="text-xs text-slate-500 mt-1"></span>
+        </div>
+      </div>
+
+      <!-- أزرار الأبواب 1–12 + كل الأبواب -->
+      <div class="flex flex-col gap-1">
+        <label class="text-xs md:text-sm text-slate-600 font-semibold">
+          اختر الباب:
+        </label>
+        <div id="chapters-buttons"
+             class="flex flex-wrap gap-2">
+          <button class="chapter-btn chapter-btn-inactive" disabled>
+            حمّل ملف الأسئلة أولاً
+          </button>
+        </div>
+        <p id="chapter-info" class="text-xs text-slate-500 mt-1"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- كرت الأسئلة -->
+  <main class="bg-white rounded-2xl shadow-lg p-6 md:p-8 border border-slate-200">
+    <!-- شريط علوي: رقم السؤال + التقدم + الدرجة + المؤقت -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+      <div class="text-sm md:text-base text-slate-600">
+        السؤال:
+        <span id="question-index" class="font-bold text-slate-800">-</span>
+        من
+        <span id="question-total" class="font-bold text-slate-800">-</span>
+      </div>
+
+      <div class="flex-1 md:mx-4">
+        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div id="progress-bar" class="h-2 bg-emerald-500 rounded-full"
+               style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end gap-1">
+        <div class="text-sm md:text-base font-semibold text-emerald-700">
+          الدرجة:
+          <span id="score">0</span>
+        </div>
+        <div id="timer-box"
+             class="text-xs md:text-sm font-mono px-2 py-1 rounded-lg bg-slate-900 text-emerald-300 hidden">
+          ⏱ <span id="timer-label">الوقت:</span>
+          <span id="timer">00:00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- نص السؤال -->
+    <div id="question-text"
+         class="text-lg md:text-xl font-bold text-slate-900 mb-4 leading-relaxed min-h-[3rem]">
+      ارفع ملف الأسئلة، ثم اضغط "بدء التدريب / الاختبار".
+    </div>
+
+    <!-- الإجابات -->
+    <div id="answers-container"
+         class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-4 text-base md:text-lg leading-relaxed cursor-pointer select-none min-h-[3rem]">
+    </div>
+
+    <!-- رسالة فورية -->
+    <div id="instant-feedback"
+         class="mt-3 min-h-[1.5rem] text-sm md:text-base font-semibold"></div>
+
+    <!-- أزرار التحكم (السابق – إنهاء – التالي) -->
+    <div class="flex items-center justify-between mt-6 gap-2">
+      <button id="prev-btn"
+              class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm md:text-base hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+        السابق
+      </button>
+
+      <button id="end-btn"
+              class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm md:text-base font-semibold hover:bg-amber-600">
+        إنهاء التدريب
+      </button>
+
+      <button id="next-btn"
+              class="px-6 py-2 rounded-xl bg-emerald-600 text-white text-sm md:text-base font-semibold hover:bg-emerald-700 transition-colors">
+        التالي
+      </button>
+    </div>
+
+    <!-- نتيجة نهائية -->
+    <section id="result-box"
+             class="mt-6 hidden border-t border-slate-200 pt-4">
+      <h2 class="text-xl font-bold text-slate-900 mb-2">
+        نتيجتك النهائية 🎯
+      </h2>
+      <p id="result-text" class="text-base md:text-lg text-slate-800 mb-2"></p>
+      <p id="result-message" class="text-sm md:text-base text-slate-600 mb-4"></p>
+
+      <div id="exam-summary"
+           class="text-xs md:text-sm text-slate-600 mb-4 whitespace-pre-line"></div>
+
+      <button id="restart-btn"
+              class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm md:text-base hover:bg-blue-700">
+        إعادة المحاولة من البداية
+      </button>
+    </section>
+  </main>
+
+  <!-- تذييل -->
+  <footer class="mt-4 text-center text-xs md:text-sm text-slate-500">
+    مبدع – ذراع التدريب لجميع المواد ✨
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+let allQuestions = [];
+let chapters = [];
+let activeQuestions = [];
+let mode = "training";
+
+let currentIndex = 0;
+let score = 0;
+let userAnswers = [];
+let lockedQuestions = [];
+
+let timerId = null;
+let remainingSeconds = 0;
+let elapsedSeconds = 0;
+
+let selectedChapterKey = "all";
+
+const fileInput        = document.getElementById("file-input");
+const fileInfoEl       = document.getElementById("file-info");
+const chaptersButtonsContainer = document.getElementById("chapters-buttons");
+const chapterInfoEl    = document.getElementById("chapter-info");
+const startBtn         = document.getElementById("start-btn");
+const modeTrainingBtn  = document.getElementById("mode-training");
+const modeExamBtn      = document.getElementById("mode-exam");
+const questionsCountEl = document.getElementById("questions-count");
+
+const questionTextEl   = document.getElementById("question-text");
+const answersContainerEl = document.getElementById("answers-container");
+const questionIndexEl  = document.getElementById("question-index");
+const questionTotalEl  = document.getElementById("question-total");
+const progressBarEl    = document.getElementById("progress-bar");
+const scoreEl          = document.getElementById("score");
+const prevBtn          = document.getElementById("prev-btn");
+const nextBtn          = document.getElementById("next-btn");
+const endBtn           = document.getElementById("end-btn");
+const resultBox        = document.getElementById("result-box");
+const resultText       = document.getElementById("result-text");
+const resultMessage    = document.getElementById("result-message");
+const examSummaryEl    = document.getElementById("exam-summary");
+const restartBtn       = document.getElementById("restart-btn");
+const instantFeedbackEl= document.getElementById("instant-feedback");
+const timerBoxEl       = document.getElementById("timer-box");
+const timerLabelEl     = document.getElementById("timer-label");
+const timerEl          = document.getElementById("timer");
+
+// اختيار الوضع
+function setMode(newMode) {
+  mode = newMode;
+  if (mode === "training") {
+    modeTrainingBtn.classList.add("mode-btn-active");
+    modeTrainingBtn.classList.remove("mode-btn-inactive");
+    modeExamBtn.classList.add("mode-btn-inactive");
+    modeExamBtn.classList.remove("mode-btn-active");
+  } else {
+    modeExamBtn.classList.add("mode-btn-active");
+    modeExamBtn.classList.remove("mode-btn-inactive");
+    modeTrainingBtn.classList.add("mode-btn-inactive");
+    modeTrainingBtn.classList.remove("mode-btn-active");
+  }
+}
+modeTrainingBtn.addEventListener("click", () => setMode("training"));
+modeExamBtn.addEventListener("click", () => setMode("exam"));
+
+// قراءة الملفات
+function readTxtFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = e => resolve(e.target.result);
+    r.onerror = reject;
+    r.readAsText(file, "utf-8");
+  });
+}
+
+function readDocxFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = async e => {
+      try {
+        const arrayBuffer = e.target.result;
+        const result = await window.mammoth.extractRawText({ arrayBuffer });
+        resolve(result.value || "");
+      } catch (err) {
+        reject(err);
+      }
+    };
+    r.onerror = reject;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+async function readPdfFile(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let text = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const strings = content.items.map(it => it.str);
+    text += strings.join(" ") + "\n\n";
+  }
+  return text;
+}
+
+// تحميل الملف
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  const ext = file.name.toLowerCase().split(".").pop();
+  let text = "";
+
+  try {
+    if (ext === "txt") {
+      text = await readTxtFile(file);
+    } else if (ext === "docx") {
+      text = await readDocxFile(file);
+    } else if (ext === "pdf") {
+      text = await readPdfFile(file);
+    } else {
+      alert("الرجاء رفع ملف بصيغة TXT أو DOCX أو PDF فقط.");
+      return;
+    }
+  } catch (err) {
+    console.error(err);
+    alert("تعذر قراءة الملف. تأكد من أنه نصي وليس صورة فقط.");
+    return;
+  }
+
+  allQuestions = parseTextToQuestions(text);
+  if (!allQuestions.length) {
+    alert("لم يتم التعرف على أي سؤال. تأكد من أن كل سؤال له سطر، وكل فقرة في سطر مستقل.");
+    return;
+  }
+
+  buildChapters(allQuestions, 12);
+  selectedChapterKey = "all";
+  updateChapterButtons();
+  startBtn.disabled = false;
+  questionsCountEl.textContent = `عدد الأسئلة المستخرجة: ${allQuestions.length} سؤالًا.`;
+});
+
+// بناء الأبواب
+function buildChapters(questions, numChapters) {
+  chapters = [];
+  const total = questions.length;
+  const baseSize = Math.floor(total / numChapters);
+  let remainder = total % numChapters;
+  let index = 0;
+
+  for (let i = 0; i < numChapters; i++) {
+    const size = baseSize + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder--;
+    const slice = questions.slice(index, index + size);
+    chapters.push(slice);
+    index += size;
+  }
+}
+
+function updateChapterButtons() {
+  chaptersButtonsContainer.innerHTML = "";
+
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.dataset.chapter = "all";
+  allBtn.textContent = "كل الأبواب";
+  allBtn.className = "chapter-btn " +
+    (selectedChapterKey === "all" ? "chapter-btn-active" : "chapter-btn-inactive");
+  allBtn.addEventListener("click", handleChapterClick);
+  chaptersButtonsContainer.appendChild(allBtn);
+
+  chapters.forEach((ch, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.chapter = String(idx);
+    btn.textContent = `الباب (${idx + 1})`;
+    btn.className = "chapter-btn " +
+      (selectedChapterKey === String(idx) ? "chapter-btn-active" : "chapter-btn-inactive");
+    btn.addEventListener("click", handleChapterClick);
+    chaptersButtonsContainer.appendChild(btn);
+  });
+
+  chapterInfoEl.textContent =
+    "اختر الباب المطلوب للمراجعة أو (كل الأبواب). سيتم خلط الأسئلة عشوائيًا في كل مرة.";
+}
+
+function handleChapterClick(e) {
+  const key = e.currentTarget.dataset.chapter;
+  selectedChapterKey = key;
+  updateChapterButtons();
+}
+
+// اختيار الأسئلة لهذا الباب
+function getActiveQuestionsForSelectedChapter() {
+  let source;
+  if (selectedChapterKey === "all") {
+    source = allQuestions;
+  } else {
+    const idx = parseInt(selectedChapterKey, 10);
+    source = chapters[idx] || allQuestions;
+  }
+  const arr = source.slice();
+  shuffleArray(arr);
+  return arr;
+}
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+// بدء التدريب / الاختبار
+startBtn.addEventListener("click", () => {
+  if (!allQuestions.length) {
+    alert("لم يتم تحميل ملف الأسئلة بعد.");
+    return;
+  }
+  activeQuestions = getActiveQuestionsForSelectedChapter();
+  if (!activeQuestions.length) {
+    alert("لا توجد أسئلة في هذا الباب.");
+    return;
+  }
+  resetQuizState();
+  startTimer();
+  renderQuestion();
+});
+
+function resetQuizState() {
+  currentIndex = 0;
+  score = 0;
+  userAnswers = new Array(activeQuestions.length).fill(null);
+  lockedQuestions = new Array(activeQuestions.length).fill(false);
+  scoreEl.textContent = "0";
+  questionTotalEl.textContent = activeQuestions.length;
+  resultBox.classList.add("hidden");
+  progressBarEl.style.width = "0%";
+  instantFeedbackEl.textContent = "";
+  instantFeedbackEl.className =
+    "mt-3 min-h-[1.5rem] text-sm md:text-base font-semibold";
+  prevBtn.disabled = (mode === "exam");
+}
+
+// المؤقت
+function startTimer() {
+  stopTimer();
+  timerBoxEl.classList.remove("hidden");
+
+  if (mode === "exam") {
+    remainingSeconds = activeQuestions.length * 30; // 30 ثانية لكل سؤال
+    timerLabelEl.textContent = "الوقت المتبقي:";
+    updateTimerDisplayCountdown();
+    timerId = setInterval(() => {
+      remainingSeconds--;
+      if (remainingSeconds <= 0) {
+        remainingSeconds = 0;
+        updateTimerDisplayCountdown();
+        stopTimer();
+        showResult(true);
+      } else {
+        updateTimerDisplayCountdown();
+      }
+    }, 1000);
+  } else {
+    elapsedSeconds = 0;
+    timerLabelEl.textContent = "الوقت المستغرق:";
+    updateTimerDisplayElapsed();
+    timerId = setInterval(() => {
+      elapsedSeconds++;
+      updateTimerDisplayElapsed();
+    }, 1000);
+  }
+}
+
+function stopTimer() {
+  if (timerId) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function updateTimerDisplayCountdown() {
+  const m = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+  const s = String(remainingSeconds % 60).padStart(2, "0");
+  timerEl.textContent = `${m}:${s}`;
+}
+
+function updateTimerDisplayElapsed() {
+  const m = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
+  const s = String(elapsedSeconds % 60).padStart(2, "0");
+  timerEl.textContent = `${m}:${s}`;
+}
+
+// عرض سؤال
+function renderQuestion() {
+  const q = activeQuestions[currentIndex];
+  if (!q) return;
+
+  questionTextEl.textContent = q.question || "";
+  questionIndexEl.textContent = currentIndex + 1;
+
+  const total = activeQuestions.length;
+  progressBarEl.style.width =
+    (((currentIndex) / total) * 100).toFixed(0) + "%";
+
+  prevBtn.disabled = (mode === "exam") || currentIndex === 0;
+
+  if (currentIndex === total - 1) {
+    nextBtn.textContent = (mode === "exam") ? "إنهاء الاختبار" : "إنهاء التدريب";
+  } else {
+    nextBtn.textContent = "التالي";
+  }
+
+  const labels = ["أ", "ب", "ج", "د"];
+  let lineHtml = "";
+
+  (q.choices || []).forEach((choice, index) => {
+    const userChoice = userAnswers[currentIndex];
+    const isCorrect = (index === q.correctIndex);
+    const isUserChoice = (userChoice === index);
+
+    let cls = "answer-part";
+    const label = labels[index] || String.fromCharCode(65 + index);
+    let displayText = label + ") " + choice;
+
+    if (mode === "training" && lockedQuestions[currentIndex]) {
+      if (isCorrect) {
+        displayText += " ✔";
+        cls += " text-emerald-700 font-bold";
+      }
+      if (isUserChoice && !isCorrect) {
+        cls += " text-red-600 line-through";
+      }
+    } else if (mode === "exam") {
+      if (isUserChoice) {
+        cls += " border-b-2 border-slate-500";
+      }
+    }
+
+    lineHtml += `<span class="${cls}" data-index="${index}">${displayText}</span>`;
+    lineHtml += "   ";
+  });
+
+  answersContainerEl.innerHTML = lineHtml.trim();
+  instantFeedbackEl.textContent = "";
+  instantFeedbackEl.className =
+    "mt-3 min-h-[1.5rem] text-sm md:text-base font-semibold";
+
+  const parts = answersContainerEl.querySelectorAll(".answer-part");
+  parts.forEach(part => {
+    part.addEventListener("click", () => handleAnswerClick(part));
+  });
+}
+
+// عند اختيار إجابة
+function handleAnswerClick(partEl) {
+  const q = activeQuestions[currentIndex];
+  if (!q) return;
+
+  const chosenIndex = parseInt(partEl.getAttribute("data-index"), 10);
+  userAnswers[currentIndex] = chosenIndex;
+
+  if (mode === "exam") {
+    renderQuestion();
+    return;
+  }
+
+  if (lockedQuestions[currentIndex]) return;
+  lockedQuestions[currentIndex] = true;
+
+  const parts = answersContainerEl.querySelectorAll(".answer-part");
+
+  parts.forEach((p) => {
+    const idx = parseInt(p.getAttribute("data-index"), 10);
+    let baseText = p.textContent.replace(" ✔", "").trim();
+
+    p.classList.remove(
+      "text-emerald-700",
+      "font-bold",
+      "text-red-600",
+      "line-through",
+      "border-b-2",
+      "border-slate-500"
+    );
+
+    if (idx === q.correctIndex) {
+      p.textContent = baseText + " ✔";
+      p.classList.add("text-emerald-700", "font-bold");
+    } else if (idx === chosenIndex && idx !== q.correctIndex) {
+      p.textContent = baseText;
+      p.classList.add("text-red-600", "line-through");
+    } else {
+      p.textContent = baseText;
+    }
+  });
+
+  if (chosenIndex === q.correctIndex) {
+    score++;
+    scoreEl.textContent = score;
+    instantFeedbackEl.textContent = "إجابة صحيحة ✔ أحسنت!";
+    instantFeedbackEl.classList.add("text-emerald-700");
+  } else {
+    instantFeedbackEl.textContent =
+      "إجابة خاطئة ✖ حاول التركيز أكثر في السؤال التالي.";
+    instantFeedbackEl.classList.add("text-red-600");
+  }
+
+  setTimeout(() => {
+    if (currentIndex < activeQuestions.length - 1) {
+      currentIndex++;
+      renderQuestion();
+    } else {
+      showResult(false);
+    }
+  }, 900);
+}
+
+// إظهار النتيجة
+function showResult(timeFinished) {
+  progressBarEl.style.width = "100%";
+  resultBox.classList.remove("hidden");
+  stopTimer();
+
+  const total = activeQuestions.length;
+  let finalScore = 0;
+  activeQuestions.forEach((q, idx) => {
+    if (userAnswers[idx] === q.correctIndex) finalScore++;
+  });
+
+  score = finalScore;
+  scoreEl.textContent = finalScore;
+  resultText.textContent = `حصلت على ${finalScore} من ${total}.`;
+
+  const percent = (finalScore / total) * 100;
+  let msg = "";
+  if (timeFinished) {
+    msg += "انتهى الوقت المحدد للاختبار.\n";
+  }
+  if (percent === 100) {
+    msg += "ممتاز جدًا 👑، إتقان كامل للمحتوى!";
+  } else if (percent >= 80) {
+    msg += "رائع 👏، مستواك ممتاز ويحتاج مراجعة خفيفة فقط.";
+  } else if (percent >= 60) {
+    msg += "جيد 🙂، لكن تحتاج مراجعة الدروس التي أخطأت فيها.";
+  } else {
+    msg += "لا بأس 👍، راجع الملزمة مرة أخرى ثم أعد المحاولة.";
+  }
+  resultMessage.textContent = msg;
+
+  if (mode === "exam") {
+    let lines = "ملخص سريع لكل سؤال:\n";
+    activeQuestions.forEach((q, idx) => {
+      const isCorrect = userAnswers[idx] === q.correctIndex;
+      lines += `س${idx + 1}: ${isCorrect ? "✔ صحيح" : "✖ خطأ"}\n`;
+    });
+    examSummaryEl.textContent = lines;
+  } else {
+    examSummaryEl.textContent = "";
+  }
+}
+
+// إعادة المحاولة
+function restartQuiz() {
+  activeQuestions = getActiveQuestionsForSelectedChapter();
+  resetQuizState();
+  startTimer();
+  renderQuestion();
+}
+
+prevBtn.addEventListener("click", () => {
+  if (mode === "exam") return;
+  if (currentIndex > 0) {
+    currentIndex--;
+    renderQuestion();
+  }
+});
+
+nextBtn.addEventListener("click", () => {
+  if (currentIndex < activeQuestions.length - 1) {
+    currentIndex++;
+    renderQuestion();
+  } else {
+    showResult(false);
+  }
+});
+
+endBtn.addEventListener("click", () => {
+  if (!activeQuestions.length) return;
+
+  if (mode === "exam") {
+    const ok = confirm(
+      "إيقاف الاختبار وإظهار النتيجة؟\n" +
+      "تحذير: سيتم اعتبار الأسئلة غير المجاب عنها إجابات خاطئة، مما سيؤثر على تقييمك النهائي بالسلب."
+    );
+    if (ok) showResult(false);
+  } else {
+    const ok = confirm(
+      "هل أنت متأكد من إنهاء التدريب وإظهار النتيجة؟\n" +
+      "يمكنك دائمًا إعادة المحاولة مرة أخرى."
+    );
+    if (ok) showResult(false);
+  }
+});
+
+restartBtn.addEventListener("click", restartQuiz);
+
+// ================== تحويل النص إلى أسئلة ==================
+function parseTextToQuestions(text) {
+  const blocks = text.split(/\n\s*\n+/);
+  const result = [];
+
+  for (let block of blocks) {
+    let lines = block
+      .split("\n")
+      .map(l => l.trim())
+      .filter(l => l.length > 0 && !/^[-_ـ–—]{3,}$/.test(l));
+
+    if (!lines.length) continue;
+
+    let qLine = lines[0];
+    let questionText = qLine.replace(/^\s*\d+\s*[-–\.\):]?\s*/, "").trim();
+
+    const choiceLines = lines.slice(1);
+    const choices = [];
+    let correctIndex = 0;
+
+    choiceLines.forEach(cl => {
+      let working = cl
+        .replace(/[✅☑■□▪▫●◼◻]/g, "✔")
+        .replace(/\*+/g, "✔")
+        .trim();
+
+      const hasCheck = /✔|صح/.test(working);
+      working = working.replace(/✔|صح/g, "").trim();
+
+      working = working.replace(/^[\(\[]?\s*([أبجده]|A|B|C|D)\s*[\)\.\-:ـ]?\s*/, "").trim();
+
+      if (!working) return;
+      const idx = choices.length;
+      choices.push(working);
+      if (hasCheck) correctIndex = idx;
+    });
+
+    if (choices.length >= 2) {
+      result.push({ question: questionText, choices, correctIndex });
+    } else {
+      const tf = parseTrueFalseBlock(lines.join(" "));
+      if (tf) {
+        result.push({
+          question: questionText,
+          choices: ["صح", "خطأ"],
+          correctIndex: tf.correctIndex
+        });
+      }
+    }
+  }
+
+  return result;
+}
+
+// صح / خطأ
+function parseTrueFalseBlock(block) {
+  const normalized = block
+    .replace(/[✅☑■□▪▫●◼◻]/g, "✔")
+    .replace(/\*+/g, "✔")
+    .replace(/\s+/g, " ");
+
+  const hasTrue  = /صح|✔/.test(normalized);
+  const hasFalse = /غ|خطأ|خاطئة/.test(normalized);
+
+  if (!hasTrue && !hasFalse) return null;
+
+  let correctIndex = 0;
+  if (hasTrue && !hasFalse) {
+    correctIndex = 0;
+  } else if (!hasTrue && hasFalse) {
+    correctIndex = 1;
+  } else {
+    correctIndex = 0;
+  }
+  return { correctIndex };
+}
+
+</script>
+</body>
+</html>
